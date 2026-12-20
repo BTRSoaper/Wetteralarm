@@ -1,37 +1,62 @@
-name: Golling Temperatur Alarm
+name: Streualarm Kuchl Golling
+
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   check-temp:
     runs-on: ubuntu-latest
     steps:
-      - name: Temperatur pruefen
+      - name: Repository laden
+        uses: actions/checkout@v4
+
+      - name: Glättegefahr pruefen
         run: |
           TOPIC="kuchl-wetter-7392"
-          GRENZWERT=30
-          MODUS="kleiner"
+          GRENZWERT=2.0
 
           HOST="dataset.api.hub.geosphere.at"
           PATH_API="v1/station/current/tawes-v1-10min"
-          JSON=$(curl -s "https://${HOST}/${PATH_API}?parameters=TL&station_ids=11371")
+          JSON=$(curl -s "https://${HOST}/${PATH_API}?parameters=TL,RF,RR&station_ids=11371")
+          
           TEMP=$(echo "$JSON" | jq -r '.features[0].properties.parameters.TL.data[0]')
-          echo "Aktuelle Temperatur in Golling: $TEMP Grad"
+          FEUCHTE=$(echo "$JSON" | jq -r '.features[0].properties.parameters.RF.data[0]')
+          REGEN=$(echo "$JSON" | jq -r '.features[0].properties.parameters.RR.data[0]')
 
-          ALARM=0
-          if [ "$MODUS" = "kleiner" ] && [ $(echo "$TEMP <= $GRENZWERT" | bc -l) -eq 1 ]; then
-            ALARM=1
-          elif [ "$MODUS" = "groesser" ] && [ $(echo "$TEMP >= $GRENZWERT" | bc -l) -eq 1 ]; then
-            ALARM=1
+          echo "Golling: $TEMP Grad | Feuchte: $FEUCHTE % | Niederschlag: $REGEN mm"
+
+          STATUS_DATEI="frost_status.txt"
+          SCHON_GEWARNT=$(cat "$STATUS_DATEI" 2>/dev/null || echo "0")
+
+          if [ $(echo "$TEMP <= $GRENZWERT" | bc -l) -eq 1 ]; then
+            if [ "$SCHON_GEWARNT" = "0" ]; then
+              NTFY_HOST="ntfy.sh"
+              curl -s \
+                -H "Title: Streu-Alarm Kuchl ($TEMP Grad)!" \
+                -H "Priority: 5" \
+                -H "Tags: snowflake,warning" \
+                -d "Temp: $TEMP Grad | Luftfeuchte: $FEUCHTE % | Niederschlag: $REGEN mm" \
+                "https://${NTFY_HOST}/${TOPIC}"
+              echo "1" > "$STATUS_DATEI"
+            else
+              echo "Bereits gewarnt - kein erneuter Alarm."
+            fi
+          else
+            if [ "$SCHON_GEWARNT" = "1" ]; then
+              echo "Temperatur wieder ueber Grenzwert - Alarm scharf geschaltet."
+              echo "0" > "$STATUS_DATEI"
+            fi
           fi
 
-          if [ "$ALARM" -eq 1 ]; then
-            NTFY_HOST="ntfy.sh"
-            curl -s \
-              -H "Title: Temperatur-Alarm Golling!" \
-              -H "Priority: 5" \
-              -H "Tags: rotating_light,thermometer" \
-              -d "Aktuell $TEMP Grad in Golling (Grenzwert: $GRENZWERT Grad)" \
-              "https://${NTFY_HOST}/${TOPIC}"
-          fi
+      - name: Status speichern
+        run: |
+          git config user.name "Wetter-Bot"
+          git config user.email "bot@https://github.com"
+          git add frost_status.txt || true
+          git commit -m "Status Update" || true
+          git push || true
