@@ -1,22 +1,21 @@
 name: Golling Temperatur Alarm
-
 on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
-
 jobs:
   check-temp:
     runs-on: ubuntu-latest
     steps:
-      - name: Temperatur Golling pruefen
+      - name: Temperatur pruefen
         run: |
           TOPIC="kuchl-wetter-7392"
           GRENZWERT=0.0
           MODUS="kleiner"
 
-          BASE="https://geosphere.at"
-          JSON=$(curl -s "${BASE}?parameters=TL&station_ids=11371")
+          HOST="dataset.api.hub.geosphere.at"
+          PATH_API="v1/station/current/tawes-v1-10min"
+          JSON=$(curl -s "https://${HOST}/${PATH_API}?parameters=TL&station_ids=11371")
           TEMP=$(echo "$JSON" | jq -r '.features[0].properties.parameters.TL.data[0]')
           echo "Aktuelle Temperatur in Golling: $TEMP Grad"
 
@@ -28,10 +27,11 @@ jobs:
           fi
 
           if [ "$ALARM" -eq 1 ]; then
+            NTFY_HOST="ntfy.sh"
             curl -s \
               -H "Title: Temperatur-Alarm Golling!" \
               -H "Priority: 5" \
               -H "Tags: rotating_light,thermometer" \
               -d "Aktuell $TEMP Grad in Golling (Grenzwert: $GRENZWERT Grad)" \
-              "https://ntfy.sh"
+              "https://${NTFY_HOST}/${TOPIC}"
           fi
