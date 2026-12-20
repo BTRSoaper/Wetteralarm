@@ -1,10 +1,9 @@
- name: Golling Temperatur Alarm
+name: Golling Temperatur Alarm
 
 on:
   schedule:
-    # Läuft alle 10 Minuten
     - cron: '*/10 * * * *'
-  workflow_dispatch: # Ermöglicht manuelles Testen per Klick
+  workflow_dispatch:
 
 jobs:
   check-temp:
@@ -13,12 +12,13 @@ jobs:
       - name: Temperatur Golling prüfen und Alarm senden
         run: |
           # 1. DEINE EINSTELLUNGEN ANPASSEN:
-          TOPIC="golling-frost-98421"     # <-- Hier deinen ntfy-Kanalnamen eintragen!
+          TOPIC="DEIN-NTFY-KANAL"         # <-- Hier deinen ntfy-Kanalnamen eintragen!
           GRENZWERT=0.0                   # <-- Hier deine Wunsch-Temperatur eintragen!
-          MODUS="kleiner"                 # <-- "kleiner" (für Frost/Kälte) oder "groesser" (für Hitze)
+          MODUS="kleiner"                 # <-- "kleiner" (für Kälte) oder "groesser" (für Hitze)
 
           # 2. Daten von GeoSphere Austria (Station 11371 Golling) abrufen
-          JSON=$(curl -s "https://geosphere.at")
+          URL="https://geosphere.at"
+          JSON=$(curl -s "$URL")
           TEMP=$(echo "$JSON" | jq -r '.features[0].properties.parameters.TL.data[0]')
           
           echo "Aktuelle Temperatur in Golling: $TEMP °C"
