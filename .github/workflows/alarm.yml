@@ -9,21 +9,17 @@ jobs:
   check-temp:
     runs-on: ubuntu-latest
     steps:
-      - name: Temperatur Golling prüfen und Alarm senden
+      - name: Temperatur Golling pruefen
         run: |
-          # 1. DEINE EINSTELLUNGEN ANPASSEN:
-          TOPIC="Kuchl"         # <-- Hier deinen ntfy-Kanalnamen eintragen!
-          GRENZWERT=1                   # <-- Hier deine Wunsch-Temperatur eintragen!
-          MODUS="kleiner"                 # <-- "kleiner" (für Kälte) oder "groesser" (für Hitze)
+          TOPIC="kuchl-wetter-7392"
+          GRENZWERT=0.0
+          MODUS="kleiner"
 
-          # 2. Daten von GeoSphere Austria (Station 11371 Golling) abrufen
-          URL="https://geosphere.at"
-          JSON=$(curl -s "$URL")
+          BASE="https://geosphere.at"
+          JSON=$(curl -s "${BASE}?parameters=TL&station_ids=11371")
           TEMP=$(echo "$JSON" | jq -r '.features[0].properties.parameters.TL.data[0]')
-          
-          echo "Aktuelle Temperatur in Golling: $TEMP °C"
+          echo "Aktuelle Temperatur in Golling: $TEMP Grad"
 
-          # 3. Prüfen, ob Grenzwert erreicht wurde
           ALARM=0
           if [ "$MODUS" = "kleiner" ] && [ $(echo "$TEMP <= $GRENZWERT" | bc -l) -eq 1 ]; then
             ALARM=1
@@ -31,12 +27,11 @@ jobs:
             ALARM=1
           fi
 
-          # 4. Alarm an Handy senden
           if [ "$ALARM" -eq 1 ]; then
             curl -s \
               -H "Title: Temperatur-Alarm Golling!" \
               -H "Priority: 5" \
               -H "Tags: rotating_light,thermometer" \
-              -d "Aktuell $TEMP °C in Golling (Grenzwert: $GRENZWERT °C)" \
+              -d "Aktuell $TEMP Grad in Golling (Grenzwert: $GRENZWERT Grad)" \
               "https://ntfy.sh"
           fi
