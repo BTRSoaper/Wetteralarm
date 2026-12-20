@@ -10,7 +10,7 @@ jobs:
       - name: Temperatur pruefen
         run: |
           TOPIC="kuchl-wetter-7392"
-          GRENZWERT=0.0
+          GRENZWERT=3
           MODUS="kleiner"
 
           HOST="dataset.api.hub.geosphere.at"
